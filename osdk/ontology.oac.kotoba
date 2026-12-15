@@ -1,0 +1,108 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-9411-cri-uccaep
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.uccaepindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-9411-cri-uccaep")
+  (:iri-base "https://itonami.cloud/ns/uccaep-industry-rule-catalog#")
+
+  (class :uccaep-industry-rule-catalog/RegulatoryRule
+    (:extends [:kotoba/Resource])
+    (:implements [:uccaep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uccaep-industry-rule-catalog/entityId)
+    (:required [:uccaep-industry-rule-catalog/entityId :uccaep-industry-rule-catalog/ruleCode :uccaep-industry-rule-catalog/ruleTitle :uccaep-industry-rule-catalog/ruleCategory :uccaep-industry-rule-catalog/effectiveDate :uccaep-industry-rule-catalog/revisionCount :uccaep-industry-rule-catalog/isEnforced])
+    (:invariant "A RegulatoryRule must have a unique ruleCode and cannot be marked isEnforced before its effectiveDate.")
+    (:meaning "governs"))
+
+  (class :uccaep-industry-rule-catalog/MemberChamber
+    (:extends [:kotoba/Resource])
+    (:implements [:uccaep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uccaep-industry-rule-catalog/entityId)
+    (:required [:uccaep-industry-rule-catalog/entityId :uccaep-industry-rule-catalog/chamberName :uccaep-industry-rule-catalog/sectorCode :uccaep-industry-rule-catalog/membershipTier :uccaep-industry-rule-catalog/joinedDate :uccaep-industry-rule-catalog/memberCount :uccaep-industry-rule-catalog/isActive])
+    (:invariant "A MemberChamber must have a valid sectorCode conforming to ISIC 9411 and cannot have memberCount less than zero.")
+    (:meaning "participates"))
+
+  (class :uccaep-industry-rule-catalog/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:uccaep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uccaep-industry-rule-catalog/entityId)
+    (:required [:uccaep-industry-rule-catalog/entityId :uccaep-industry-rule-catalog/obligationId :uccaep-industry-rule-catalog/obligationDescription :uccaep-industry-rule-catalog/deadlineDate :uccaep-industry-rule-catalog/severityLevel :uccaep-industry-rule-catalog/isFulfilled :uccaep-industry-rule-catalog/estimatedCost])
+    (:invariant "A ComplianceObligation must reference exactly one source RegulatoryRule and must have a deadlineDate after the rule's effectiveDate.")
+    (:meaning "derives-from"))
+
+  (class :uccaep-industry-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:uccaep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uccaep-industry-rule-catalog/entityId)
+    (:required [:uccaep-industry-rule-catalog/entityId :uccaep-industry-rule-catalog/entryHash :uccaep-industry-rule-catalog/eventTimestamp :uccaep-industry-rule-catalog/actorId :uccaep-industry-rule-catalog/eventDescription :uccaep-industry-rule-catalog/isVerified])
+    (:invariant "A SanctionRecord must be linked to a triggering ComplianceObligation whose isFulfilled is false, and fineAmount must be non-negative.")
+    (:meaning "enforces"))
+
+  (class :uccaep-industry-rule-catalog/SanctionRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:uccaep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uccaep-industry-rule-catalog/entityId)
+    (:required [:uccaep-industry-rule-catalog/entityId :uccaep-industry-rule-catalog/sanctionType :uccaep-industry-rule-catalog/imposedDate :uccaep-industry-rule-catalog/fineAmount :uccaep-industry-rule-catalog/isAppealable :uccaep-industry-rule-catalog/appealDeadline :uccaep-industry-rule-catalog/isResolved])
+    (:invariant "An AuditLedgerEntry must have a unique entryHash and eventTimestamp must not be null; isVerified must be set before any downstream action re")
+    (:meaning "records"))
+
+  (relation :uccaep-industry-rule-catalog/ruleAppliesToObligation
+    (:from :uccaep-industry-rule-catalog/RegulatoryRule)
+    (:to :uccaep-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :uccaep-industry-rule-catalog/entityId))
+
+  (relation :uccaep-industry-rule-catalog/chamberSubjectToObligation
+    (:from :uccaep-industry-rule-catalog/MemberChamber)
+    (:to :uccaep-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :uccaep-industry-rule-catalog/entityId))
+
+  (relation :uccaep-industry-rule-catalog/obligationTriggersSanction
+    (:from :uccaep-industry-rule-catalog/ComplianceObligation)
+    (:to :uccaep-industry-rule-catalog/SanctionRecord)
+    (:foreign-key :uccaep-industry-rule-catalog/entityId))
+
+  (relation :uccaep-industry-rule-catalog/auditCoversEntity
+    (:from :uccaep-industry-rule-catalog/AuditLedgerEntry)
+    (:to :uccaep-industry-rule-catalog/MemberChamber)
+    (:foreign-key :uccaep-industry-rule-catalog/entityId))
+
+  (relation :uccaep-industry-rule-catalog/sanctionLoggedInAudit
+    (:from :uccaep-industry-rule-catalog/SanctionRecord)
+    (:to :uccaep-industry-rule-catalog/AuditLedgerEntry)
+    (:foreign-key :uccaep-industry-rule-catalog/entityId))
+
+  (action :uccaep-industry-rule-catalog/publish-regulatory-rule
+    (:target :uccaep-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new self-regulatory rule into the UCCAEP catalog and sets its effective date."))
+
+  (action :uccaep-industry-rule-catalog/register-member-chamber
+    (:target :uccaep-industry-rule-catalog/MemberChamber)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new business chamber or association as a UCCAEP member."))
+
+  (action :uccaep-industry-rule-catalog/assign-compliance-obligation
+    (:target :uccaep-industry-rule-catalog/ComplianceObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a compliance obligation linked to a regulatory rule and assigns it to a member chamber."))
+
+  (action :uccaep-industry-rule-catalog/impose-sanction
+    (:target :uccaep-industry-rule-catalog/SanctionRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a sanction against a member chamber for non-compliance with an obligation."))
+
+  (action :uccaep-industry-rule-catalog/append-audit-entry
+    (:target :uccaep-industry-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new immutable entry to the compliance audit ledger."))
+
+)
